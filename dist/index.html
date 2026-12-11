@@ -1,0 +1,135 @@
+﻿<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111211">
+<meta name="description" content="เลือกรถจากหลายรุ่นและหลายปี แล้วออกไปขับชมเมือง ทะเลสาบ และภูเขา">
+<title>Coastline Drive · เกมขับรถชมวิว</title>
+<link rel="stylesheet" href="./style.css">
+<script defer src="./game.js"></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="steering" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3.5 9.5c5 0 5.5.4 6.7 1.4m10.3-1.4c-5 0-5.5.4-6.7 1.4M12 14v7"/></symbol>
+<symbol id="car-icon" viewBox="0 0 24 24"><path d="m5 11 1.6-4.6A2 2 0 0 1 8.5 5h7a2 2 0 0 1 1.9 1.4L19 11m-16 1 2-1h14l2 1v6H3zm2 6v2m14-2v2M7 14h2m6 0h2"/></symbol>
+<symbol id="map-icon" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 10-7 10S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+<symbol id="chev-left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+<symbol id="chev-right" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7Z" fill="currentColor" stroke-width="1"/></symbol>
+<symbol id="keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.01M10 9h.01m4 0h.01m4 0h.01M6 14h.01M18 14h.01M9 15h6"/></symbol>
+<symbol id="camera" viewBox="0 0 24 24"><path d="M4 7h4l2-3h4l2 3h4a1 1 0 0 1 1 1v11H3V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9Zm13 0 5 6m0-6-5 6"/></symbol>
+<symbol id="volume" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9Zm13 0a4.3 4.3 0 0 1 0 6m3-9a8.5 8.5 0 0 1 0 12"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14" stroke-width="3"/></symbol>
+<symbol id="reset" viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 0 4m0-4V5m0 5h5"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="brake" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M5 5a10 10 0 0 0 0 14m14-14a10 10 0 0 1 0 14m-7-10v4m0 2h.01"/></symbol>
+</svg>
+<main id="garage-screen" class="menu-screen">
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark"><svg><use href="#steering"/></svg></span><span>COASTLINE<span class="brand-drive">DRIVE</span></span></div>
+    <nav aria-label="เมนูหลัก">
+      <button class="nav-button current" id="garage-nav"><svg><use href="#car-icon"/></svg>โรงรถ</button>
+      <button class="nav-button" data-open-map><svg><use href="#map-icon"/></svg>แผนที่</button>
+    </nav>
+    <button class="icon-button full-menu" data-fullscreen aria-label="เต็มหน้าจอ" title="เต็มหน้าจอ"><svg><use href="#expand"/></svg></button>
+  </header>
+  <div class="menu-content">
+    <section class="hero" aria-labelledby="main-title">
+      <div id="hero-art" class="hero-art"><img src="./assets/coastline.jpg" alt="" fetchpriority="high"><canvas id="hero-car" aria-hidden="true" hidden></canvas></div>
+      <div class="hero-shade"></div>
+      <div class="hero-copy">
+        <p class="eyebrow"><span></span> FREE DRIVE</p>
+        <h1 id="main-title">THE OPEN<br><em>ROAD.</em></h1>
+        <p class="hero-description">ออกไปขับชมวิวตามใจ<br>จากเมืองริมทะเลสาบสู่ถนนคดเคี้ยวบนภูเขา</p>
+        <div class="hero-actions"><button class="primary" id="start-drive"><svg><use href="#play"/></svg>เริ่มขับรถ</button><button class="secondary model-launch" id="open-model"><svg><use href="#car-icon"/></svg>ดูโมเดล 3D</button></div>
+      </div>
+      <div class="hero-meta">
+        <div class="route-label"><svg><use href="#pin"/></svg><span id="spawn-label">เมืองริมทะเลสาบ</span></div>
+        <div class="hero-vehicle"><span id="hero-brand">BMW</span><strong id="hero-name">M3 Competition</strong><span class="hero-year" id="hero-year">2021 · G80</span><small id="hero-spec">สปอร์ตซีดาน · ขับเคลื่อนล้อหลัง</small></div>
+      </div>
+    </section>
+    <section class="garage" id="garage" aria-labelledby="garage-title">
+      <div class="garage-heading">
+        <div class="garage-title"><h2 id="garage-title">โรงรถ</h2><span class="garage-count" id="garage-count">23 คัน</span></div>
+        <div class="garage-controls">
+          <input class="car-search" id="car-search" type="search" aria-label="ค้นหารุ่น รหัสตัวถัง หรือปี" placeholder="ค้นหารุ่น รหัส หรือปี"><span id="car-position" aria-hidden="true">01 / 23</span>
+          <button class="icon-button" id="previous-car" aria-label="รถคันก่อนหน้า"><svg><use href="#chev-left"/></svg></button>
+          <button class="icon-button" id="next-car" aria-label="รถคันถัดไป"><svg><use href="#chev-right"/></svg></button>
+        </div>
+      </div>
+      <div class="car-list" id="car-list" role="group" aria-label="เลือกรถ"></div><p id="no-cars" class="no-cars" hidden>ไม่พบรถที่ตรงกับคำค้น</p>
+    </section>
+    <footer class="keybar">
+      <span class="controls-title"><svg><use href="#keyboard"/></svg> วิธีควบคุม</span>
+      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span class="key-explain">ขับรถ</span></span>
+      <span><kbd>Space</kbd><span class="key-explain">เบรกมือ</span></span>
+      <span><kbd>C</kbd><span class="key-explain">เปลี่ยนกล้อง</span></span>
+      <span><kbd>R</kbd><span class="key-explain">กลับมาที่ถนน</span></span>
+      <span class="key-weather"><svg><use href="#sun"/></svg>แสงยามเย็น</span>
+    </footer>
+  </div>
+</main>
+<section class="drive-screen" id="drive-screen" aria-label="เกมขับรถ" hidden>
+  <div id="viewport"></div>
+  <header class="drive-top">
+    <div class="drive-location"><span class="brand-mark"><svg><use href="#pin"/></svg></span><div><small>COASTLINE DRIVE</small><strong id="drive-location">เมืองริมทะเลสาบ</strong></div></div>
+    <div class="drive-actions">
+      <button class="icon-button" data-open-map aria-label="แผนที่" title="แผนที่ (M)"><svg><use href="#map-icon"/></svg></button>
+      <button class="icon-button" id="camera-button" aria-label="เปลี่ยนกล้อง" title="เปลี่ยนกล้อง (C)"><svg><use href="#camera"/></svg></button>
+      <button class="icon-button" id="sound-button" aria-label="เปิดเสียง" aria-pressed="false" title="เสียงเครื่องยนต์"><svg><use href="#mute"/></svg></button>
+      <button class="icon-button" id="reset-button" aria-label="กลับมาที่ถนน" title="กลับมาที่ถนน (R)"><svg><use href="#reset"/></svg></button>
+      <button class="icon-button" id="pause-button" aria-label="พักเกม" title="พักเกม (Esc)"><svg><use href="#pause"/></svg></button>
+    </div>
+  </header>
+  <div id="game-toast" class="toast" role="status" hidden></div>
+  <div class="drive-bottom">
+    <button class="minimap" data-open-map aria-label="เปิดแผนที่"><canvas id="minimap" width="176" height="136" aria-hidden="true"></canvas></button>
+    <div class="driving-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> หรือปุ่มลูกศร <span>·</span> <kbd>Space</kbd> เบรกมือ</div>
+    <div class="speedometer" aria-label="มาตรวัดความเร็วและระยะทาง">
+      <div class="speed-top"><span id="gear">N</span><span id="drive-car">BMW M3</span></div>
+      <div class="speed-readout"><strong id="speed">0</strong><span>KM/H</span></div>
+      <div class="speed-track"><span id="speed-fill"></span></div>
+      <small><span id="distance">0.00</span> KM</small>
+    </div>
+  </div>
+  <div class="touch-controls" aria-label="ปุ่มควบคุมสัมผัส">
+    <div><button data-control="left" aria-label="เลี้ยวซ้าย"><svg><use href="#chev-left"/></svg></button><button data-control="right" aria-label="เลี้ยวขวา"><svg><use href="#chev-right"/></svg></button></div>
+    <div><button data-control="brake" aria-label="เบรกมือ"><svg><use href="#brake"/></svg></button><button data-control="reverse" aria-label="ถอยหลัง">ถอย</button><button data-control="gas" aria-label="คันเร่ง">เร่ง</button></div>
+  </div>
+</section>
+<dialog id="map-dialog" class="dialog map-dialog" aria-labelledby="map-title">
+  <div class="dialog-heading"><div><p class="eyebrow"><span></span> COASTLINE</p><h2 id="map-title">แผนที่</h2></div><button class="icon-button" data-close aria-label="ปิดแผนที่"><svg><use href="#close"/></svg></button></div>
+  <canvas id="route-map" width="580" height="300" aria-label="แผนที่เส้นทางรอบทะเลสาบ"></canvas>
+  <p id="map-instruction">เลือกจุดเริ่มต้นการขับรถ</p>
+  <div id="map-choices"></div>
+</dialog>
+<dialog id="pause-dialog" class="dialog pause-dialog" aria-labelledby="pause-title">
+  <div class="dialog-heading"><h2 id="pause-title">พักการขับรถ</h2><button class="icon-button" data-close aria-label="ปิดเมนูพัก"><svg><use href="#close"/></svg></button></div>
+  <div class="pause-options">
+    <button class="primary" id="resume-drive"><svg><use href="#play"/></svg>ขับต่อ</button>
+    <button class="secondary" id="back-garage"><svg><use href="#car-icon"/></svg>กลับโรงรถ</button>
+  </div>
+</dialog>
+<dialog id="vehicle-dialog" class="dialog vehicle-dialog" aria-labelledby="model-title">
+  <div class="dialog-heading">
+    <div><h2 id="model-title">โมเดลรถ 3D</h2><p id="model-spec" class="model-spec"></p></div>
+    <button class="icon-button" data-close aria-label="ปิดโมเดลรถ"><svg><use href="#close"/></svg></button>
+  </div>
+  <div class="model-viewport" id="model-viewport"></div>
+  <div class="model-bottom">
+    <p>ลากเพื่อหมุน · เลื่อนล้อเมาส์หรือจีบนิ้วเพื่อซูม</p>
+    <div class="model-angles" aria-label="มุมมองรถ">
+      <button class="secondary" data-angle="-0.81">ด้านหน้า</button>
+      <button class="secondary" data-angle="-1.5708">ด้านข้าง</button>
+      <button class="secondary" data-angle="2.39">ด้านท้าย</button>
+    </div>
+  </div>
+</dialog>
+<p id="menu-message" class="toast menu-message" role="status" hidden></p>
+</body>
+</html>

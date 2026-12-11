@@ -1,0 +1,12 @@
+﻿{
+  "name": "coastline-drive",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/app.js --bundle --minify --legal-comments=eof --outfile=dist/game.js",
+    "start": "node scripts/serve.mjs"
+  },
+  "dependencies": { "three": "0.180.0" },
+  "devDependencies": { "esbuild": "0.25.11" }
+}
