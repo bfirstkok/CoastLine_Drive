@@ -1,14 +1,30 @@
 ﻿# BMW M3 Competition G80 asset review
 
-สถานะ **รอไฟล์ต้นฉบับ** สำหรับ BMW M3 Competition G80 ปีรุ่น 2021 ตัวเลขด้านล่างเป็นข้อมูลจากผู้ผลิตสำหรับรถตลาดสหรัฐฯ ใช้เทียบมุมตั้งฉากก่อนพิจารณาความถูกต้องของโมเดล [BMW North America](https://newsroom.bmwgroup.com/americas/the-new-2021-bmw-m3-sedan-and-m4-coupe)
+สถานะ **นำเข้าโมเดลจริงเรียบร้อยแล้ว (High / Medium / Low)** สำหรับ BMW M3 Competition G80 ปีรุ่น 2021 โดยใช้ไฟล์ต้นฉบับ `bmw_m3_competition_g80.glb` จาก [SLB (`Sloftm_Carz`) บน Sketchfab](https://sketchfab.com/3d-models/bmw-m3-competition-g80-0550ac4d2a3846b3bb75370eb8ef84c1) ภายใต้สัญญาอนุญาต [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (ข้อมูลใน GLB header ระบุ `author: SLB`, `license: CC-BY-4.0`)
 
-| ขนาด | สเปก BMW |
-| --- | --- |
-| ความยาว | 189.1 นิ้ว |
-| ความกว้างตัวถัง | 74.3 นิ้ว |
-| ความกว้างรวมกระจกมองข้าง | 81.4 นิ้ว |
-| ความสูง | 56.4 นิ้ว |
-| ระยะฐานล้อ | 112.5 นิ้ว ประมาณ 2.857 ม. |
+## เทียบสัดส่วนกับสเปกผู้ผลิต
+
+ข้อมูลอ้างอิงจากผู้ผลิตสำหรับรถตลาดสหรัฐฯ [BMW North America](https://newsroom.bmwgroup.com/americas/the-new-2021-bmw-m3-sedan-and-m4-coupe):
+
+| ขนาด | สเปก BMW | โมเดลหลัง Normalize | ค่าต่าง |
+| --- | --- | --- | --- |
+| ความยาว | 189.1 นิ้ว (4.803 ม.) | 4.8071 ม. | +0.0041 ม. (+4.1 มม.) |
+| ความกว้างรวมกระจกมองข้าง | 81.4 นิ้ว (2.068 ม.) | 2.0525 ม. | -0.0155 ม. (-15.5 มม.) |
+| ความสูง | 56.4 นิ้ว (1.433 ม.) | 1.4596 ม. | +0.0266 ม. (+26.6 มม.) |
+| ระยะฐานล้อ | 112.5 นิ้ว (2.857 ม.) | 2.8570 ม. | 0.0000 ม. |
+
+## ไฟล์ที่ผลิตและนำเข้าเกม (`dist/assets/vehicles/`)
+
+| ระดับ LOD | ไฟล์ | ขนาด | Texture Limit | Compression | SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| High | `m3-g80-high.glb` | 1.93 MB (1,927,868 B) | 4096 px | Meshopt + WebP | `54483cdc...e062309` |
+| Medium | `m3-g80-medium.glb` | 1.44 MB (1,438,788 B) | 2048 px | Meshopt + WebP | `1cc72591...dbb26cf` |
+| Low | `m3-g80-low.glb` | 1.24 MB (1,239,520 B) | 2048 px | Meshopt + WebP | `74e27bf5...97b05c39` |
+
+หมายเหตุ: โมเดลต้นฉบับมี 1,628,914 สามเหลี่ยม ผ่านการแยกชิ้น `Body`, `CabinGlass`, `Interior`, `Headlight_L/R`, `Taillight_L/R` และแยก `tire` / `rim` / `disc` / `caliper` ครบทั้ง 4 มุม (`FL/FR/RL/RR`) เพื่อให้ล้อหน้าเลี้ยวและล้อทั้ง 4 หมุนแยกจากคาลิเปอร์ได้จริงใน Three.js และปรับปรุงวัสดุ Clearcoat/กระจกใส/ไฟท้ายผ่าน Blender 4.5.3 LTS + `scripts/prepare-vehicle.py`
+
+> [!NOTE]
+> สัญญาอนุญาต [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) อนุญาตให้ดัดแปลงและเผยแพร่ต่อพร้อมระบุเครดิตผู้สร้าง (ระบุไว้แล้วใน `ASSET_CREDITS.md` และ glTF extras) ทั้งนี้รถ BMW M3 มีเครื่องหมายการค้าของผู้ผลิตรถยนต์จริง หากนำไปเผยแพร่ในเชิงพาณิชย์ควรตรวจสอบสิทธิ์เครื่องหมายการค้าเพิ่มเติมตามความเหมาะสม
 
 ## ไฟล์ที่ตรวจสอบ
 

@@ -296,7 +296,7 @@ export async function acquireVehicle(car,{preset='medium',withShadow=true,signal
   const folder='./assets/vehicles/'
   const source=car.asset
   const file=source?.file||key+'.glb'
-  const high=source?.high||(!source&&key==='m3'?'m3-high.glb':null)
+  const high=source?.high||null
   const lod=preset==='high'?high:preset==='low'?source?.low:null
   const paths=lod&&lod!==file?[folder+lod,folder+file]:[folder+file]
   const yaw=source?.yaw||0

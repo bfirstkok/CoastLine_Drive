@@ -1,7 +1,7 @@
 ﻿// Each entry describes the pictured factory trim. Arcade handling is authored separately.
 const sport='สปอร์ตคูเป้', sedan='สปอร์ตซีดาน', suv='SUV', classic='คูเป้คลาสสิก', supercar='ซูเปอร์คาร์'
 export const cars = [
-  {brand:'BMW', name:'M3 Competition', short:'M3 Competition', year:2021, chassis:'G80', market:'สหรัฐฯ', type:sedan, drive:'RWD', color:0x285848, shape:'sedan', style:'m3', speed:250, power:9.2, grip:1},
+  {brand:'BMW', name:'M3 Competition', short:'M3 Competition', year:2021, chassis:'G80', market:'สหรัฐฯ', type:sedan, drive:'RWD', color:0x285848, shape:'sedan', style:'m3', asset:{file:'m3-g80-medium.glb', high:'m3-g80-high.glb', low:'m3-g80-low.glb'}, speed:250, power:9.2, grip:1},
   {brand:'BMW', name:'M5 Competition', short:'M5 Competition', year:2021, chassis:'F90 LCI', market:'สหรัฐฯ', type:sedan, drive:'AWD', color:0x3e5282, shape:'sedan', style:'m5', speed:262, power:9.5, grip:1.10},
   {brand:'BMW', name:'X1 M35i xDrive', short:'X1 M35i', year:2024, chassis:'U11', market:'สหรัฐฯ', type:'คอมแพกต์ SUV', drive:'AWD', color:0xddd9cb, shape:'smallSuv', style:'x1', speed:220, power:7.2, grip:.96},
   {brand:'BMW', name:'X3 M40i', short:'X3 M40i', year:2022, chassis:'G01 LCI', market:'สหรัฐฯ', type:suv, drive:'AWD', color:0x515d67, shape:'suv', style:'x3', speed:235, power:8.2, grip:.99},

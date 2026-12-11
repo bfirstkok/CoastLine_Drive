@@ -52,13 +52,18 @@ const [first,second]=await Promise.all([
   acquireVehicle(reference,{preset:'high',withShadow:false}),acquireVehicle(reference,{preset:'high',withShadow:false})
 ])
 assert.equal(first.source,'glb')
-assert.ok(first.path.endsWith('m3-high.glb'))
-assert.equal(requests.get('m3-high.glb'),1,'concurrent downloads coalesce')
+assert.ok(first.path.endsWith('m3-g80-high.glb'))
+assert.equal(requests.get('m3-g80-high.glb'),1,'concurrent downloads coalesce')
 validateRig(first,reference)
 assert.ok(Math.abs(second.model.userData.wheels[0].rotation.x)<1e-6,'clones have independent transforms')
 assert.ok(Math.abs(second.model.userData.swivel[0].rotation.y)<1e-6,'clones have independent steering')
 first.release()
 second.release()
+const lowM3=await acquireVehicle(reference,{preset:'low',withShadow:false})
+assert.equal(lowM3.source,'glb')
+assert.ok(lowM3.path.endsWith('m3-g80-low.glb'))
+validateRig(lowM3,reference)
+lowM3.release()
 
 for(const car of cars){
   const asset=await acquireVehicle(car,{preset:'medium',withShadow:false})
@@ -84,7 +89,7 @@ again.release()
 const abort=new AbortController()
 abort.abort()
 await assert.rejects(acquireVehicle(reference,{signal:abort.signal}),{name:'AbortError'})
-const data=await readFile(new URL('m3.glb',assetRoot))
+const data=await readFile(new URL('m3-g80-medium.glb',assetRoot))
 const raw=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   .parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'')
 raw.scene.rotation.y=Math.PI
@@ -93,5 +98,5 @@ const normalized=normalizeVehicle(raw.scene,reference,{yaw:180})
 assert.ok(Math.abs(normalized.getObjectByName('CoastlineAxle_FL').position.z-
   normalized.getObjectByName('CoastlineAxle_RL').position.z-profileFor(reference).dimensions[2])<.004,
   'centimeter asset with reversed forward direction normalizes')
-console.log('Verified 24 GLBs (23 cars + high-detail M3), wheel rigs and dimensions, cache, cancellation, and 404 fallback.')
+console.log('Verified 25 GLBs (23 cars including BMW M3 G80 High/Medium/Low), wheel rigs and dimensions, cache, cancellation, and 404 fallback.')
 

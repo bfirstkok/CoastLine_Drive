@@ -27,9 +27,9 @@ TARGET_SPEC_M = {
     "wheelbase_m": WHEELBASE,
 }
 PROFILES = (
-    ("high", 4096, "0.96", "0.0015"),
-    ("medium", 2048, "0.65", "0.004"),
-    ("low", 2048, "0.43", "0.007"),
+    ("high", 4096, 0.96, 260000, "0.002"),
+    ("medium", 2048, 0.65, 130000, "0.005"),
+    ("low", 2048, 0.43, 60000, "0.010"),
 )
 
 
@@ -192,7 +192,7 @@ def stage_meshes(parts, forward, rights):
     return collection, contacts
 
 
-def optimize(collection, out):
+def optimize(collection, out, source_triangles):
     bpy.ops.object.select_all(action="DESELECT")
     for obj in collection.objects:
         obj.select_set(True)
@@ -205,7 +205,7 @@ def optimize(collection, out):
     exports = {}
     with TemporaryDirectory(prefix="coastline-m3-") as directory:
         raw = Path(directory) / "source.glb"
-        for tier, limit, ratio, error in PROFILES:
+        for tier, limit, base_ratio, max_tris, error in PROFILES:
             for im in images:
                 width, height = im.size
                 if max(width, height) > limit:
@@ -214,13 +214,15 @@ def optimize(collection, out):
             bpy.ops.export_scene.gltf(filepath=str(raw), export_format="GLB", use_selection=True,
                                       export_extras=True, export_yup=True, export_animations=False,
                                       export_image_format="WEBP", export_image_quality=88)
+            ratio = min(base_ratio, max_tris / max(1, source_triangles))
             output = out / f"m3-g80-{tier}.glb"
             command = ["node", str(packer), "-i", str(raw), "-o", str(output),
                        "-cc", "-ce", "ext", "-kn", "-km", "-ke", "-kv", "-vp", "15",
-                       "-vn", "10", "-si", ratio, "-se", error, "-slb"]
+                       "-vn", "10", "-si", f"{ratio:.4f}", "-se", error, "-slb"]
             subprocess.run(command, check=True)
             exports[tier] = {"file": output.name, "bytes": output.stat().st_size,
-                             "texture_limit": limit, "sha256": digest(output)}
+                             "texture_limit": limit, "simplify_ratio": round(ratio, 4),
+                             "sha256": digest(output)}
     return exports, sizes
 
 
@@ -255,10 +257,16 @@ def render_views(out):
     scene.collection.objects.link(camera)
     scene.camera = camera
     views = {"front": (0, -8, .74), "rear": (0, 8, .74),
-             "side": (8, 0, .74), "45-degrees": (5.6, -5.6, 3.2)}
+             "side": (8, 0, .74), "45-degrees": (4.4, -4.6, 1.85)}
     for view, pos in views.items():
+        if view == "45-degrees":
+            camera_data.type = "PERSP"
+            camera_data.lens = 52.0
+        else:
+            camera_data.type = "ORTHO"
+            camera_data.ortho_scale = 5.75
         camera.location = pos
-        camera.rotation_euler = (Vector((0, 0, .74)) - camera.location).to_track_quat("-Z", "Y").to_euler()
+        camera.rotation_euler = (Vector((0, 0, .72)) - camera.location).to_track_quat("-Z", "Y").to_euler()
         scene.render.filepath = str(out / (view + ".png"))
         bpy.ops.render.render(write_still=True)
 
@@ -276,11 +284,12 @@ def main():
     low, high = bounds(meshes, Matrix.Identity(4), bpy.context.evaluated_depsgraph_get())
     for obj in meshes:
         obj.data.calc_loop_triangles()
+    source_triangles = sum(len(obj.data.loop_triangles) for obj in meshes)
     out.mkdir(parents=True, exist_ok=True)
     # Render the original texture sizes before the image downsampling used for the exports.
     if not opt.skip_renders:
         render_views(out)
-    exports, textures = optimize(collection, out)
+    exports, textures = optimize(collection, out, source_triangles)
     size_xyz = [round(v, 4) for v in (high - low)]
     report = {
         "state": "staged_for_review",
@@ -296,7 +305,7 @@ def main():
         },
         "wheelbase_m": WHEELBASE,
         "tire_contact_offsets_m": contacts,
-        "source_triangles": sum(len(obj.data.loop_triangles) for obj in meshes),
+        "source_triangles": source_triangles,
         "source_texture_sizes": textures,
         "exports": exports,
         "rendered_angles": [] if opt.skip_renders else ["front", "rear", "side", "45-degrees"],
