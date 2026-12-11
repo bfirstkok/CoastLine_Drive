@@ -49,11 +49,23 @@ export function geometryBody(profile) {
     const rimY=Math.min(arch,shoulder-.008)
     const rocker=lerp(.935,.985,clamp((arch-clearance)/.5,0,1))
     const shoulderWidth=lerp(.946,.982,profile.crease)
-    return [
+    const skin=[
       [0,deck+.026],[.28,deck+.022],[.55,deck+.010],[.76,deck-.018],
       [.902,deck-.053],[shoulderWidth,deck-.094],[1,shoulder],
       [1.003,lerp(rimY,shoulder,.69)],[.981,lerp(rimY,shoulder,.34)],[rocker,rimY]
-    ].map(([u,y])=>[u*width,y,zAt(t,u)-bumperInset(t,(y-clearance)/(deck-clearance))])
+    ]
+    return skin.map(([u,y],i)=>{
+      if(profile.sculpt){
+        const bonnet=smoothstep(t,.037,.16)*(1-smoothstep(t,.23,.33))
+        const rail=Math.exp(-((u-.55)**2)/.016)
+        const bulge=Math.exp(-((u-.18)**2)/.10)
+        if(i<6) y+=bonnet*(.019*rail+.018*bulge)
+        const skirt=smoothstep(t,.23,.34)*(1-smoothstep(t,.65,.766))
+        if(i===7) u-=skirt*.019
+        if(i===8) u-=skirt*.042
+      }
+      return [u*width,y,zAt(t,u)-bumperInset(t,(y-clearance)/(deck-clearance))]
+    })
   }
   function hood(t,u,offset=0){
     const cuts=section(t)

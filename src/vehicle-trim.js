@@ -319,7 +319,7 @@ export function addAccentPanels(group,body,materials,car) {
       polygon(group,lid,(t,u)=>hood(t,u,.010),materials.paint,8)
       stroke(group,lid,(t,u)=>hood(t,u,.011),materials.seam,style==='ae85'?.009:.0065,true)
     }
-    if(['m3','m5','mustang','gtr','x5'].includes(style)){
+    if(['m5','mustang','gtr','x5'].includes(style)){
       stroke(group,[[.046,.31],[.153,.38],[frontDoor-.03,.433]],(t,u)=>hood(t,u,.008),materials.paint,.018)
     }
     if(style==='i8'){

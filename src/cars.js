@@ -1,6 +1,5 @@
 ﻿import * as THREE from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {profileFor} from './vehicle-profiles.js'
 import {addBody,addCabin,addMesh,geometryBody} from './vehicle-surfaces.js'
 import {addFascia,addAccentPanels} from './vehicle-trim.js'
@@ -26,6 +25,7 @@ const shared = {
   wheelInner:standard(0x303437,.55,.38), brake:standard(0x68686a,.51,.51),
   caliper:standard(0xb81e20,.38,.32), bronze:standard(0x967b51,.36,.73), carbon:standard(0x24272a,.37,.28), redAccent:standard(0xa61820,.43,.41), aeroBlack:standard(0x12181e,.35,.35), blueStripe:standard(0x2f4f75,.32,.37), yellowLed:lamp(0xffdf78,.58), darkRim:standard(0x495059,.33,.72)
 }
+for(const [role,material] of Object.entries(shared)) material.name=role;
 const permanentMaterials=new Set(Object.values(shared))
 const halfPi=Math.PI/2
 
@@ -135,6 +135,11 @@ function combineMeshes(group){
   }
 }
 
+export function addVehicleShadow(vehicle,{width,length}) {
+  const geometry=new THREE.PlaneGeometry(width*1.84,length*1.18).rotateX(-halfPi)
+  return addMesh(vehicle,geometry,shadow,[0,.015,0])
+}
+
 export function makeCar(car, withShadow=true) {
   const profile=profileFor(car)
   const body=geometryBody(profile)
@@ -142,7 +147,7 @@ export function makeCar(car, withShadow=true) {
   const model=new THREE.Group()
   vehicle.add(model)
   const paint=new THREE.MeshPhysicalMaterial({
-    color:car.color,roughness:.27,metalness:.36,clearcoat:.83,clearcoatRoughness:.16,
+    name:'VehiclePaint',color:car.color,roughness:.235,metalness:.54,clearcoat:1,clearcoatRoughness:.123,
     envMapIntensity:1.09,side:THREE.DoubleSide
   })
   const roof=car.style==='i8'||car.trim==='m3cs'?shared.carbon:paint
@@ -154,10 +159,7 @@ export function makeCar(car, withShadow=true) {
   addFascia(model,body,materials,car)
   addAccentPanels(model,body,materials,car)
   combineMeshes(model)
-  if(withShadow){
-    const geometry=new THREE.PlaneGeometry(body.width*1.90,body.length*1.25).rotateX(-halfPi)
-    addMesh(vehicle,geometry,shadow,[0,.015,0])
-  }
+  if(withShadow) addVehicleShadow(vehicle,body)
   const wheels=[],swivel=[]
   for(const sign of [-1,1]) for(const z of [body.frontAxle,body.rearAxle]){
     const t=.5-z/body.length
@@ -180,108 +182,3 @@ export function disposeCar(car) {
   })
   for(const material of materials) material.dispose()
 }
-
-function studio(canvas=null){
-  const renderer=new THREE.WebGLRenderer({canvas:canvas||undefined,alpha:true,antialias:true,preserveDrawingBuffer:!canvas})
-  renderer.setClearColor(0,0)
-  renderer.toneMapping=THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure=1.06
-  const scene=new THREE.Scene()
-  const generator=new THREE.PMREMGenerator(renderer)
-  const room=new RoomEnvironment()
-  const reflections=generator.fromScene(room,.055,.1,100)
-  scene.environment=reflections.texture
-  scene.environmentIntensity=.80
-  room.dispose()
-  generator.dispose()
-  scene.add(new THREE.HemisphereLight(0xe7efff,0xa48a69,1.35))
-  const key=new THREE.DirectionalLight(0xffefdb,2.35)
-  key.position.set(-4,7,6)
-  scene.add(key)
-  const rimLight=new THREE.DirectionalLight(0xb4d4fd,1.33)
-  rimLight.position.set(3,4,-5)
-  scene.add(rimLight)
-  return {renderer,scene,
-    dispose(){reflections.dispose();renderer.dispose();renderer.forceContextLoss()}
-  }
-}
-
-export function vehiclePreview(){
-  const view=studio()
-  const {renderer,scene}=view
-  renderer.setSize(690,390)
-  const camera=new THREE.PerspectiveCamera(31,690/390,.12,70)
-  return {
-    draw(car,canvas){
-      const model=makeCar(car)
-      const scale=model.userData.length
-      camera.position.set(-scale*.79,scale*.37,scale*1.04)
-      camera.lookAt(0,.68,0)
-      scene.add(model)
-      renderer.render(scene,camera)
-      canvas.width=690
-      canvas.height=390
-      canvas.getContext('2d').drawImage(renderer.domElement,0,0)
-      scene.remove(model)
-      disposeCar(model)
-    },
-    dispose:view.dispose
-  }
-}
-
-export function orbitViewer(canvas,car) {
-  const view=studio(canvas)
-  const {renderer,scene}=view
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.65))
-  const camera=new THREE.PerspectiveCamera(31,1,.1,45)
-  const vehicle=makeCar(car)
-  scene.add(vehicle)
-  let azimuth=-.81, elevation=.26
-  const initial=vehicle.userData.length*1.25
-  let distance=initial
-  const draw=()=>{
-    const width=canvas.clientWidth
-    const height=canvas.clientHeight
-    if(!width||!height) return
-    renderer.setSize(width,height,false)
-    camera.aspect=width/height
-    const fit=Math.max(1,1.68/camera.aspect)
-    camera.updateProjectionMatrix()
-    const radius=distance*fit
-    camera.position.set(Math.sin(azimuth)*Math.cos(elevation)*radius,.64+Math.sin(elevation)*radius,Math.cos(azimuth)*Math.cos(elevation)*radius)
-    camera.lookAt(0,.50,0)
-    renderer.render(scene,camera)
-  }
-  const observer=new ResizeObserver(draw)
-  observer.observe(canvas)
-  draw()
-  return {
-    orbit(x,y){azimuth-=x*.008; elevation=THREE.MathUtils.clamp(elevation+y*.008,-.02,1.25);draw()},
-    zoom(factor){distance=THREE.MathUtils.clamp(distance*factor,initial*.64,initial*1.73);draw()},
-    angle(azimuthValue,elevationValue=.26){azimuth=azimuthValue;elevation=elevationValue;distance=initial;draw()},
-    dispose(){observer.disconnect();disposeCar(vehicle);view.dispose()}
-  }
-}
-
-export function drivingReflections(){
-  const w=128,h=64
-  const pixels=new Uint8Array(w*h*4)
-  for(let y=0;y<h;y++) for(let x=0;x<w;x++){
-    const horizon=Math.exp(-((y/h-.49)**2)*30)
-    const sky=1-THREE.MathUtils.smoothstep(y/h,.36,.72)
-    const light=Math.max(0,Math.cos(x/w*Math.PI*2-2.10))**9*horizon
-    const i=(y*w+x)*4
-    pixels[i]=55+sky*83+horizon*36+light*66
-    pixels[i+1]=61+sky*102+horizon*31+light*33
-    pixels[i+2]=55+sky*119+horizon*26
-    pixels[i+3]=255
-  }
-  const texture=new THREE.DataTexture(pixels,w,h)
-  texture.mapping=THREE.EquirectangularReflectionMapping
-  texture.colorSpace=THREE.SRGBColorSpace
-  texture.minFilter=THREE.LinearFilter
-  texture.magFilter=THREE.LinearFilter
-  texture.needsUpdate=true
-  return texture
-}
-

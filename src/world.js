@@ -453,10 +453,10 @@ export function buildWorld(scene){
   const obstacles=town(scene)
   vegetation(scene)
   roadside(scene)
-  scene.add(new THREE.HemisphereLight(0xffeed7,0x7c8478,2.05))
+  scene.add(new THREE.HemisphereLight(0xffeed7,0x7c8478,1.25))
   const sun=new THREE.DirectionalLight(0xffd8a0,2.25)
   sun.position.set(-160,96,-205)
   scene.add(sun)
-  return {waterTime,obstacles}
+  return {waterTime,obstacles,sun}
 }
 

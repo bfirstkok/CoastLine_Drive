@@ -1,12 +1,12 @@
 ﻿import * as THREE from 'three'
-import {makeCar,disposeCar,drivingReflections} from './cars.js'
+import {configureShadow,createFramePipeline,graphics,setReflections} from './render-quality.js'
 import {ground,closestRoad,roadHalf,areaName,buildWorld} from './world.js'
 
 const {clamp,damp,lerp}=THREE.MathUtils
 const views=[
-  {name:'กล้องตามท้ายรถ',distance:8.8,height:3.8,lookAhead:7.8,fov:63},
-  {name:'กล้องมุมกว้าง',distance:14.0,height:7.5,lookAhead:7.6,fov:68},
-  {name:'กล้องฝากระโปรง',distance:-1.34,height:1.24,lookAhead:48,fov:71}
+  {name:'กล้องตามท้ายรถ',distance:7.1,height:2.90,lookAhead:8.5,fov:58},
+  {name:'กล้องมุมกว้าง',distance:12.5,height:6.8,lookAhead:8.0,fov:65},
+  {name:'กล้องฝากระโปรง',distance:-1.48,height:1.26,lookAhead:45,fov:68}
 ]
 
 function engineAudio(){
@@ -48,11 +48,8 @@ function engineAudio(){
   }
 }
 
-export function createDrive(host,{onUpdate,onNotice,onError}){
+export function createDrive(host,{onUpdate,onNotice,onError,preset='medium'}){
   const renderer=new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'})
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6))
-  renderer.toneMapping=THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure=1.12
   const canvas=renderer.domElement
   canvas.setAttribute('aria-hidden','true')
   canvas.addEventListener('webglcontextlost',event=>{
@@ -63,10 +60,11 @@ export function createDrive(host,{onUpdate,onNotice,onError}){
     if(active) pause(false)
   })
   const scene=new THREE.Scene()
-  scene.environment=drivingReflections()
-  scene.environmentIntensity=.58
   const camera=new THREE.PerspectiveCamera(views[0].fov,1,.09,2700)
-  const {waterTime,obstacles}=buildWorld(scene)
+  const {waterTime,obstacles,sun}=buildWorld(scene)
+  const pipeline=createFramePipeline(renderer,scene,camera,'road')
+  scene.add(sun.target)
+  scene.traverse(object=>{if(object.isMesh&&object.material.isMeshStandardMaterial) object.receiveShadow=true})
   const engine=engineAudio()
   host.replaceChildren(canvas)
   const controls=new Set()
@@ -74,17 +72,26 @@ export function createDrive(host,{onUpdate,onNotice,onError}){
   const desired=new THREE.Vector3()
   const lookAt=new THREE.Vector3()
   const orientation=new THREE.Euler(0,0,0,'YXZ')
-  let car,model,nearest,lastTime,frame,hudTime=0,active=false,paused=false,sound=false,soundRequest=0,view=0,snap=true
+  let car,model,currentAsset,nearest,lastTime,frame,qualityRevision=0,hudTime=0,active=false,paused=false,sound=false,soundRequest=0,view=0,snap=true
 
   function resize(){
     const width=host.clientWidth
     const height=host.clientHeight
     if(!width||!height) return
-    renderer.setSize(width,height,false)
-    camera.aspect=width/height
-    camera.updateProjectionMatrix()
+    pipeline.resize(width,height)
   }
-  window.addEventListener('resize',resize)
+  window.addEventListener('resize',()=>{resize();if(active&&paused) draw(0,true)})
+
+  function setPreset(value){
+    preset=value
+    const revision=++qualityRevision
+    configureShadow(sun,graphics[value].shadow,16)
+    pipeline.setPreset(value)
+    setReflections(scene,'road',value,()=>qualityRevision===revision,()=>{if(active&&paused) draw(0,true)})
+    resize()
+    if(active&&paused) draw(0,true)
+  }
+  setPreset(preset)
 
   function syncModel(dt){
     const dx=Math.sin(player.yaw)
@@ -97,16 +104,19 @@ export function createDrive(host,{onUpdate,onNotice,onError}){
     const pitch=clamp(Math.atan2(front-back,3.6),-.33,.33)
     orientation.set(-pitch,player.yaw,-player.steer*clamp(Math.abs(player.speed)/24,0,.8)*.075)
     model.quaternion.setFromEuler(orientation)
-    for(const wheel of model.userData.wheels) wheel.rotation.x-=player.speed*dt*3
+    for(const [index,wheel] of model.userData.wheels.entries()){
+      wheel.rotation.x-=player.speed*dt/model.userData.radii[index]
+    }
     for(const axle of model.userData.swivel) axle.rotation.y=player.steer*.32
 
     const mode=views[view]
     model.visible=view!==2
-    const cx=player.x-dx*mode.distance,cz=player.z-dz*mode.distance
+    const shoulder=view===0?.33:0
+    const cx=player.x-dx*mode.distance+dz*shoulder,cz=player.z-dz*mode.distance-dx*shoulder
     desired.set(cx,Math.max(player.y+mode.height,ground(cx,cz)+mode.height*.73),cz)
     if(snap||view===2) camera.position.copy(desired)
     else camera.position.lerp(desired,1-Math.exp(-dt*7))
-    const targetY=player.y+(view===2?.45:1.22)+pitch*mode.lookAhead*.50
+    const targetY=player.y+(view===2?.44:1.04)+pitch*mode.lookAhead*.50
     if(snap||view===2) lookAt.set(player.x+dx*mode.lookAhead,targetY,player.z+dz*mode.lookAhead)
     else {
       lookAt.x=damp(lookAt.x,player.x+dx*mode.lookAhead,8,dt)
@@ -114,6 +124,14 @@ export function createDrive(host,{onUpdate,onNotice,onError}){
       lookAt.z=damp(lookAt.z,player.z+dz*mode.lookAhead,8,dt)
     }
     camera.lookAt(lookAt)
+    const fov=mode.fov+clamp(Math.abs(player.speed)/42,0,1)*4
+    const nextFov=snap?fov:damp(camera.fov,fov,4,dt)
+    if(Math.abs(nextFov-camera.fov)>.035){camera.fov=nextFov;camera.updateProjectionMatrix()}
+    if(sun.castShadow){
+      sun.target.position.set(player.x,player.y,player.z)
+      sun.position.set(player.x-16,player.y+16,player.z-21)
+      sun.target.updateMatrixWorld()
+    }
     snap=false
   }
 
@@ -175,7 +193,7 @@ export function createDrive(host,{onUpdate,onNotice,onError}){
   function draw(dt,forceHud=false){
     if(!model) return
     syncModel(dt)
-    renderer.render(scene,camera)
+    pipeline.render(model.position)
     hudTime+=dt
     if(forceHud||hudTime>=.066){
       hudTime=0
@@ -221,13 +239,17 @@ export function createDrive(host,{onUpdate,onNotice,onError}){
   function stop(){
     active=false
     pause(true)
+    currentAsset?.release()
+    currentAsset=undefined
+    model=undefined
   }
 
   return {
-    start(spec,destination){
-      if(model){scene.remove(model);disposeCar(model)}
+    start(spec,destination,asset){
+      currentAsset?.release()
+      currentAsset=asset
       car=spec
-      model=makeCar(car)
+      model=asset.model
       scene.add(model)
       player.distance=0
       active=true
@@ -239,6 +261,7 @@ export function createDrive(host,{onUpdate,onNotice,onError}){
     },
     stop,
     pause,
+    setPreset,
     reset(){if(active) reposition(nearest.point,'กลับมาที่ถนนแล้ว')},
     travel(destination){if(active) reposition(destination.point)},
     camera(){

@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url'
 
 const root=fileURLToPath(new URL('../dist/',import.meta.url)).replace(/[\\/]$/,'')
 const port=Number(process.argv[2]||process.env.PORT||4173)
-const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg'}
+const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.glb':'model/gltf-binary','.gltf':'model/gltf+json','.hdr':'application/octet-stream'}
 const server=createServer(async(req,res)=>{
   try{
     const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname)

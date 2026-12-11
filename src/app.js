@@ -1,5 +1,6 @@
-﻿import {cars,vehiclePreview,orbitViewer} from './cars.js'
-import {carName,carIdentifier,modelYearLabel} from './car-roster.js'
+﻿import {cars,carName,carIdentifier,modelYearLabel} from './car-roster.js'
+import {vehiclePreview,orbitViewer} from './showroom.js'
+import {acquireVehicle} from './vehicle-assets.js'
 import {destinations,lakeFactor,mapBounds,routes} from './world.js'
 import {createDrive} from './drive.js'
 
@@ -8,6 +9,9 @@ const menu=$('garage-screen')
 const screen=$('drive-screen')
 const mapDialog=$('map-dialog')
 const pauseDialog=$('pause-dialog')
+const graphicsDialog=$('graphics-dialog')
+const qualityKeys=['low','medium','high']
+let quality=readQuality()
 const startButton=$('start-drive')
 const carList=$('car-list')
 const heroCar=$('hero-car')
@@ -19,10 +23,17 @@ let filteredCars=visibleCars
 let selected=readChoice('coastline-car',cars.length)
 let spawn=readChoice('coastline-start',destinations.length)
 let drive,driving=false,toastTimer,preview
-const previews=[]
-const thumbnail=document.createElement('canvas')
+const previews=new Map()
+let starting=false
 let previewTimer
 let thumbnailObserver
+
+function readQuality(){
+  try{
+    const value=localStorage.getItem('coastline-graphics')
+    return qualityKeys.includes(value)?value:'medium'
+  }catch{return 'medium'}
+}
 
 function readChoice(key,length){
   try{
@@ -82,28 +93,35 @@ function fallbackPreview(car,canvas){
 }
 
 function renderThumbnail(index){
-  if(previews[index]) return previews[index]
-  if(preview===undefined){
-    try{preview=vehiclePreview()}catch{preview=null}
-  }
-  if(preview){
-    try{preview.draw(cars[index],thumbnail)}
-    catch{
-      preview.dispose()
-      preview=null
-      fallbackPreview(cars[index],thumbnail)
+  if(previews.has(index)) return previews.get(index)
+  const car=cars[index]
+  const task=(async()=>{
+    if(preview===undefined){
+      try{preview=vehiclePreview()}catch{preview=null}
     }
+    const thumbnail=document.createElement('canvas')
+    const instance=preview
     clearTimeout(previewTimer)
-    previewTimer=setTimeout(()=>{
-      preview?.dispose()
-      if(preview) preview=undefined
-    },9000)
-  }else fallbackPreview(cars[index],thumbnail)
-  const picture=thumbnail.toDataURL('image/png')
-  previews[index]=picture
-  const photo=carList.children[index]?.querySelector('img')
-  if(photo) photo.src=picture
-  return picture
+    try{
+      if(instance) await instance.draw(car,thumbnail,quality)
+      else fallbackPreview(car,thumbnail)
+    }catch{
+      fallbackPreview(car,thumbnail)
+    }
+    if(instance&&preview===instance){
+      clearTimeout(previewTimer)
+      previewTimer=setTimeout(()=>{
+        if(preview===instance){preview.dispose();preview=undefined}
+      },20000)
+    }
+    const blob=await new Promise(resolve=>thumbnail.toBlob(resolve,'image/webp',.89))
+    const picture=blob?URL.createObjectURL(blob):thumbnail.toDataURL('image/png')
+    const photo=carList.children[index]?.querySelector('img')
+    if(photo) photo.src=picture
+    return picture
+  })()
+  previews.set(index,task)
+  return task
 }
 
 function prepareCars(){
@@ -188,25 +206,27 @@ function filterCarList(){
 function selectCar(index,reveal){
   selected=(index+cars.length)%cars.length
   const car=cars[selected]
-  const carImage=renderThumbnail(selected)
+  const chosen=selected
   for(const [i,card] of [...carList.children].entries()) card.setAttribute('aria-pressed',String(i===selected))
   refreshCarCounter()
   $('hero-brand').textContent=car.brand
   $('hero-name').textContent=car.name
   $('hero-year').textContent=carIdentifier(car)
   $('hero-spec').textContent=car.type+' · '+drivetrain[car.drive]
-  $('hero-art').classList.toggle('synthetic',Boolean(carImage))
-  heroCar.hidden=!carImage
-  if(carImage){
+  $('hero-art').classList.add('synthetic')
+  heroCar.hidden=true
+  renderThumbnail(chosen).then(source=>{
+    if(chosen!==selected) return
     const image=new Image()
     image.onload=()=>{
-      if(index!==selected&&(index+cars.length)%cars.length!==selected) return
+      if(chosen!==selected) return
       heroCar.width=image.width
       heroCar.height=image.height
       heroCar.getContext('2d').drawImage(image,0,0)
+      heroCar.hidden=false
     }
-    image.src=carImage
-  }
+    image.src=source
+  })
   saveChoice('coastline-car',selected)
   if(reveal) revealCard(selected,true)
 }
@@ -330,7 +350,7 @@ function releaseControls(){
 }
 
 function openMap(){
-  if(mapDialog.open||pauseDialog.open) return
+  if(mapDialog.open||pauseDialog.open||graphicsDialog.open) return
   $('map-instruction').textContent=driving?'เลือกจุดหมายเพื่อย้ายตำแหน่งรถ':'เลือกจุดเริ่มต้นการขับรถ'
   releaseControls()
   if(driving) drive.pause(true)
@@ -339,7 +359,7 @@ function openMap(){
 }
 
 function openPause(){
-  if(!driving||mapDialog.open||pauseDialog.open) return
+  if(!driving||mapDialog.open||pauseDialog.open||graphicsDialog.open) return
   releaseControls()
   drive.pause(true)
   pauseDialog.showModal()
@@ -372,24 +392,45 @@ function driveError(error){
   notify('เปิดฉาก 3D ไม่สำเร็จ ลองเปิดด้วยเบราว์เซอร์ที่รองรับ WebGL 2')
 }
 
-function beginDrive(){
-  if(driving) return
-  menu.hidden=true
-  screen.hidden=false
-  $('menu-message').hidden=true
+async function beginDrive(){
+  if(driving||starting) return
+  const chosen=selected
+  const car=cars[chosen]
+  const requestQuality=quality
+  starting=true
+  startButton.disabled=true
+  startButton.textContent='กำลังโหลดรถ…'
+  let asset
   try{
-    if(!drive) drive=createDrive($('viewport'),{onNotice:notify,onUpdate:updateHud,onError:driveError})
+    asset=await acquireVehicle(car,{preset:requestQuality})
+    if(chosen!==selected||requestQuality!==quality||viewerDialog.open||mapDialog.open||graphicsDialog.open){
+      asset.release()
+      return
+    }
+    menu.hidden=true
+    screen.hidden=false
+    $('menu-message').hidden=true
+    if(!drive) drive=createDrive($('viewport'),{onNotice:notify,onUpdate:updateHud,onError:driveError,preset:quality})
     driving=true
-    $('drive-car').textContent=cars[selected].short+' · '+cars[selected].year
-    drive.start(cars[selected],destinations[spawn])
+    $('drive-car').textContent=car.short+' · '+car.year
+    screen.dataset.vehicleSource=asset.source
+    drive.start(car,destinations[spawn],asset)
+    if(asset.source==='fallback') notify('กำลังใช้โมเดลรถสำรอง')
     $('pause-button').focus({preventScroll:true})
-  }catch(error){driveError(error)}
+  }catch(error){
+    asset?.release()
+    driveError(error)
+  }finally{
+    starting=false
+    startButton.disabled=false
+    startButton.innerHTML=icon('play')+'เริ่มขับรถ'
+  }
 }
 
 const keys={KeyW:'gas',ArrowUp:'gas',KeyS:'reverse',ArrowDown:'reverse',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'brake'}
 const held=new Set()
 window.addEventListener('keydown',event=>{
-  if(!driving||mapDialog.open||pauseDialog.open||event.altKey||event.ctrlKey||event.metaKey) return
+  if(!driving||mapDialog.open||pauseDialog.open||graphicsDialog.open||event.altKey||event.ctrlKey||event.metaKey) return
   const action=keys[event.code]
   if(action){
     event.preventDefault()
@@ -478,22 +519,42 @@ prepareCars()
 const viewerDialog=$('vehicle-dialog')
 const modelHost=$('model-viewport')
 let viewer
-let modelCanvas
+let modelRequest
 const pointers=new Map()
 
-function openModel(){
+async function openModel(){
+  if(viewerDialog.open) return
   const car=cars[selected]
+  const request=new AbortController()
+  modelRequest=request
   $('model-title').textContent=carName(car)
   $('model-spec').textContent=modelYearLabel(car)+' · '+drivetrain[car.drive]
-  modelCanvas=document.createElement('canvas')
-  modelCanvas.tabIndex=0
-  modelCanvas.setAttribute('aria-label','หมุนโมเดลด้วยปุ่มลูกศร ใช้ปุ่มบวกหรือลบเพื่อซูม')
-  modelHost.replaceChildren(modelCanvas)
+  const sourceLabel=$('model-source')
+  sourceLabel.hidden=true
+  const loading=document.createElement('p')
+  loading.className='model-status'
+  loading.setAttribute('role','status')
+  loading.textContent='กำลังโหลดโมเดล 3D…'
+  modelHost.replaceChildren(loading)
   viewerDialog.showModal()
+  let asset
+  const modelCanvas=document.createElement('canvas')
   try{
-    viewer=orbitViewer(modelCanvas,car)
+    asset=await acquireVehicle(car,{preset:quality,signal:request.signal})
+    if(request.signal.aborted||!viewerDialog.open){asset.release();return}
+    modelCanvas.tabIndex=0
+    modelCanvas.setAttribute('aria-label','หมุนโมเดลด้วยปุ่มลูกศร ใช้ปุ่มบวกหรือลบเพื่อซูม')
+    modelHost.replaceChildren(modelCanvas)
+    modelHost.dataset.vehicleSource=asset.source
+    viewer=orbitViewer(modelCanvas,asset,quality)
+    if(asset.source==='fallback'){
+      sourceLabel.textContent='กำลังแสดงโมเดลสำรอง'
+      sourceLabel.hidden=false
+    }
     modelCanvas.focus({preventScroll:true})
   }catch(error){
+    asset?.release()
+    if(request.signal.aborted) return
     viewerDialog.close()
     console.error(error)
     notify('มุมมองโมเดล 3D ต้องใช้เบราว์เซอร์ที่รองรับ WebGL 2')
@@ -542,6 +603,7 @@ function openModel(){
 $('open-model').addEventListener('click',openModel)
 viewerDialog.querySelector('[data-close]').addEventListener('click',()=>viewerDialog.close())
 viewerDialog.addEventListener('close',()=>{
+  modelRequest?.abort()
   viewer?.dispose()
   viewer=undefined
   pointers.clear()
@@ -549,4 +611,20 @@ viewerDialog.addEventListener('close',()=>{
 })
 for(const button of viewerDialog.querySelectorAll('[data-angle]')){
   button.addEventListener('click',()=>viewer?.angle(Number(button.dataset.angle)))
+}
+
+for(const button of document.querySelectorAll('[data-open-graphics]')){
+  button.addEventListener('click',()=>{
+    if(!graphicsDialog.open) graphicsDialog.showModal()
+  })
+}
+graphicsDialog.querySelector('[data-close]').addEventListener('click',()=>graphicsDialog.close())
+for(const radio of graphicsDialog.querySelectorAll('input[name="quality"]')){
+  radio.checked=radio.value===quality
+  radio.addEventListener('change',()=>{
+    if(!radio.checked||!qualityKeys.includes(radio.value)) return
+    quality=radio.value
+    saveChoice('coastline-graphics',quality)
+    drive?.setPreset(quality)
+  })
 }
