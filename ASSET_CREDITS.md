@@ -2,7 +2,7 @@
 
 ## Vehicles
 
-The 23 standard GLBs and `m3-high.glb` are original CoastLine Drive artwork exported from the project's vehicle source. The 2021 BMW M3 Competition is the reference for materials, wheel rigs, and the additional High-preset geometry. Geometry for the other 22 entries comes from the project's existing vehicle artwork, baked into compressed GLBs.
+The 23 standard GLBs and `m3-high.glb` are existing project-authored GLBs baked from the previous procedural mesh generator. The GLBs remain in the game so the roster is playable. The procedural build command has been removed. The next G80 import is tracked in [M3 asset review](docs/m3-asset-review.md).
 
 No third-party vehicle mesh is included. Exact factory-quality or scanned meshes remain unavailable for the roster, including the G80. The delivered vehicles are game approximations based on the manufacturer references in [the roster](README.md#โรงรถ). The packaged assets and procedural fallbacks carry the same car identities and driving data.
 

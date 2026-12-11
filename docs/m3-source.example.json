@@ -1,0 +1,87 @@
+﻿{
+  "rights": {
+    "source_url": "",
+    "author": "",
+    "license": "",
+    "license_url": "",
+    "redistribution_basis": ""
+  },
+  "forward": "-Y",
+  "parts": {
+    "body": [
+      "Body"
+    ],
+    "glass": [
+      "CabinGlass"
+    ],
+    "interior": [
+      "Interior"
+    ],
+    "headlights": [
+      "Headlight_L",
+      "Headlight_R"
+    ],
+    "taillights": [
+      "Taillight_L",
+      "Taillight_R"
+    ]
+  },
+  "wheels": {
+    "FL": {
+      "tire": [
+        "tire_FL"
+      ],
+      "rim": [
+        "rim_FL"
+      ],
+      "disc": [
+        "disc_FL"
+      ],
+      "caliper": [
+        "caliper_FL"
+      ]
+    },
+    "FR": {
+      "tire": [
+        "tire_FR"
+      ],
+      "rim": [
+        "rim_FR"
+      ],
+      "disc": [
+        "disc_FR"
+      ],
+      "caliper": [
+        "caliper_FR"
+      ]
+    },
+    "RL": {
+      "tire": [
+        "tire_RL"
+      ],
+      "rim": [
+        "rim_RL"
+      ],
+      "disc": [
+        "disc_RL"
+      ],
+      "caliper": [
+        "caliper_RL"
+      ]
+    },
+    "RR": {
+      "tire": [
+        "tire_RR"
+      ],
+      "rim": [
+        "rim_RR"
+      ],
+      "disc": [
+        "disc_RR"
+      ],
+      "caliper": [
+        "caliper_RR"
+      ]
+    }
+  }
+}

@@ -8,7 +8,7 @@ import {assetKey,wheelCorners,wheelNodeNames} from './vehicle-layout.js'
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const entries = new Map()
 const maxEntries = 6
-const byteBudget = 29 * 1024 * 1024
+const byteBudget = 192 * 1024 * 1024
 const failedRetry = 120000
 const sharedDetail = new Set()
 const center = new THREE.Vector3()
@@ -106,9 +106,12 @@ export function applyVehicleMaterials(root) {
       if(['led','yellowLed','tail','amber'].includes(name)){
         material.emissiveIntensity=name==='tail'?1.25:2.35
       }
+      for(const tex of Object.values(material)){
+        if(tex?.isTexture&&!sharedDetail.has(tex)) tex.anisotropy=Math.max(tex.anisotropy||1,4)
+      }
       material.needsUpdate=true
     }
-    if(items.every(material=>material?.transparent)) node.castShadow=false
+    if(items.every(material=>material?.transparent||material?.transmission>0)) node.castShadow=false
   })
 }
 
@@ -151,6 +154,7 @@ export function normalizeVehicle(source,car,{yaw=0}={}) {
   })
   const pivots=[]
   const radii=[]
+  let groundShift=0
   for(const {wheel,bounds,measuredRadius} of placement){
     const at=wheel.rolling.getWorldPosition(center)
     const steer=new THREE.Group()
@@ -163,13 +167,17 @@ export function normalizeVehicle(source,car,{yaw=0}={}) {
     spin.attach(wheel.rolling)
     if(wheel.carrier) steer.attach(wheel.carrier)
     steer.position.y-=bounds.min.y
+    groundShift+=bounds.min.y
     pivots.push(steer.name)
     radii.push(measuredRadius)
   }
   shell.updateMatrixWorld(true)
   const chassisBounds=new THREE.Box3().setFromObject(shell,true)
   if(chassisBounds.isEmpty()||!Number.isFinite(chassisBounds.min.y)) throw new Error('Vehicle body is empty.')
-  shell.position.y+=clearance-chassisBounds.min.y
+  let preserveClearance=!!source.userData?.preserve_clearance
+  if(!preserveClearance) source.traverse(node=>{if(node.userData?.preserve_clearance) preserveClearance=true})
+  if(preserveClearance) shell.position.y-=groundShift/placement.length
+  else shell.position.y+=clearance-chassisBounds.min.y
   model.updateMatrixWorld(true)
   model.userData={pivots,radii,length,width}
   return model
@@ -242,7 +250,7 @@ async function fetchTemplate(path,car,yaw) {
   const response=await fetch(url,{signal:AbortSignal.timeout(10000)})
   if(!response.ok) throw new Error('Vehicle HTTP '+response.status)
   const bytes=await response.arrayBuffer()
-  if(bytes.byteLength<20||bytes.byteLength>14*1024*1024) throw new Error('Vehicle file size outside limits.')
+  if(bytes.byteLength<20||bytes.byteLength>32*1024*1024) throw new Error('Vehicle file size outside limits.')
   const gltf=await loader.parseAsync(bytes,new URL('.',url).href)
   try {
     applyVehicleMaterials(gltf.scene)
@@ -289,7 +297,8 @@ export async function acquireVehicle(car,{preset='medium',withShadow=true,signal
   const source=car.asset
   const file=source?.file||key+'.glb'
   const high=source?.high||(!source&&key==='m3'?'m3-high.glb':null)
-  const paths=preset==='high'&&high?[folder+high,folder+file]:[folder+file]
+  const lod=preset==='high'?high:preset==='low'?source?.low:null
+  const paths=lod&&lod!==file?[folder+lod,folder+file]:[folder+file]
   const yaw=source?.yaw||0
   let reason='Direct file mode uses the offline model.'
   if(typeof document!=='undefined'&&['http:','https:'].includes(location.protocol)){

@@ -105,7 +105,7 @@ export function createDrive(host,{onUpdate,onNotice,onError,preset='medium'}){
     orientation.set(-pitch,player.yaw,-player.steer*clamp(Math.abs(player.speed)/24,0,.8)*.075)
     model.quaternion.setFromEuler(orientation)
     for(const [index,wheel] of model.userData.wheels.entries()){
-      wheel.rotation.x-=player.speed*dt/model.userData.radii[index]
+      wheel.rotation.x+=player.speed*dt/model.userData.radii[index]
     }
     for(const axle of model.userData.swivel) axle.rotation.y=player.steer*.32
 

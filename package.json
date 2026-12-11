@@ -6,7 +6,6 @@
   "scripts": {
     "build": "esbuild src/app.js --bundle --minify --legal-comments=eof --outfile=dist/game.js",
     "start": "node scripts/serve.mjs",
-    "assets:vehicles": "node scripts/bake-vehicles.mjs",
     "test:vehicles": "node scripts/check-vehicles.mjs"
   },
   "dependencies": {

@@ -11,6 +11,8 @@ import {wheelCorners} from '../src/vehicle-layout.js'
 const assetRoot=new URL('../dist/assets/vehicles/',import.meta.url)
 const requests=new Map()
 const missing=new Set()
+globalThis.self=globalThis
+globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
 globalThis.document={baseURI:'http://coastline.test/'}
 globalThis.location=new URL(document.baseURI)
 globalThis.fetch=async input=>{
@@ -29,7 +31,10 @@ function validateRig(handle,car){
   assert.ok(Math.abs(bounds.min.y)<.018,'tires rest on Y=0')
   const [,,wheelbase,,,clearance]=profileFor(car).dimensions
   const shell=new Box3().setFromObject(model.children[0],true)
-  assert.ok(Math.abs(shell.min.y-clearance)<.003,'chassis clearance')
+  let preserveClearance=false
+  model.children[0].traverse(node=>{if(node.userData?.preserve_clearance) preserveClearance=true})
+  if(preserveClearance) assert.ok(shell.min.y>.04&&shell.min.y<.35,'preserved physical clearance')
+  else assert.ok(Math.abs(shell.min.y-clearance)<.003,'chassis clearance')
   const pivots=wheelCorners.map(corner=>model.getObjectByName('CoastlineAxle_'+corner))
   const actualWheelbase=(pivots[0].position.z+pivots[1].position.z-pivots[2].position.z-pivots[3].position.z)/2
   assert.ok(Math.abs(actualWheelbase-wheelbase)<.004,'wheelbase in meters')
